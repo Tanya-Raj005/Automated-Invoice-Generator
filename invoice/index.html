@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Automated Invoice Generator</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    /* General */
+    body {
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      background: #f3f6fb;
+      margin: 0;
+      padding: 0;
+    }
+    .container {
+      max-width: 950px;
+      margin: 40px auto;
+      padding: 20px;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+    h1, h2 {
+      text-align: center;
+      color: #2c3e50;
+    }
+
+    /* Form & Inputs */
+    fieldset {
+      margin: 20px 0;
+      padding: 20px;
+      border: none;
+      border-radius: 10px;
+      background: #f9fbff;
+      box-shadow: inset 0 0 5px rgba(0,0,0,0.05);
+    }
+    legend {
+      font-weight: bold;
+      color: #34495e;
+      font-size: 1.1em;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border: 1px solid #d1d8e0;
+      border-radius: 6px;
+      transition: all 0.2s;
+    }
+    input:focus, textarea:focus {
+      border-color: #3498db;
+      outline: none;
+      box-shadow: 0 0 5px rgba(52,152,219,0.3);
+    }
+    textarea {
+      resize: none;
+      height: 70px;
+    }
+
+    /* Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    th {
+      background: #3498db;
+      color: white;
+      padding: 10px;
+    }
+    td {
+      background: #fdfdfd;
+      padding: 8px;
+    }
+    tr:nth-child(even) td {
+      background: #f7f9fc;
+    }
+    td input {
+      width: 95%;
+      padding: 6px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+
+    /* Buttons */
+    button {
+      background: #3498db;
+      border: none;
+      color: white;
+      padding: 10px 15px;
+      margin: 8px 5px 0 0;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    button:hover {
+      background: #2980b9;
+    }
+    button:disabled {
+      background: #bdc3c7;
+      cursor: not-allowed;
+    }
+
+    /* Login */
+    #loginPage {
+      text-align: center;
+      padding: 50px;
+    }
+    #loginPage input {
+      width: 250px;
+      margin: 10px auto;
+      display: block;
+    }
+
+    /* Totals */
+    #totals p {
+      font-size: 1.05em;
+      margin: 6px 0;
+    }
+    #totals strong {
+      font-size: 1.2em;
+      color: #27ae60;
+    }
+
+    /* History */
+    #historyPage {
+      margin-top: 25px;
+    }
+    #historyPage table {
+      border: 1px solid #ccc;
+    }
+    #historyPage th {
+      background: #2ecc71;
+    }
+    #historyPage td {
+      padding: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- LOGIN PAGE -->
+    <div id="loginPage">
+      <h1>Login</h1>
+      <input id="username" placeholder="Username">
+      <input id="password" type="password" placeholder="Password">
+      <button onclick="login()">Login</button>
+    </div>
+
+    <!-- MAIN APP -->
+    <div id="appPage" class="hidden">
+      <h1>Automated Invoice Generator</h1>
+
+      <!-- Client Details -->
+      <fieldset>
+        <legend>Client Details</legend>
+        <input id="clientName" placeholder="Client Name" required>
+        <input id="clientEmail" placeholder="Client Email">
+        <textarea id="clientAddress" placeholder="Client Address"></textarea>
+      </fieldset>
+
+      <!-- Items -->
+      <fieldset>
+        <legend>Invoice Items</legend>
+        <table id="itemsTable">
+          <thead>
+            <tr>
+              <th>Description</th>
+              <th>Qty</th>
+              <th>Price</th>
+              <th>Total</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="itemsBody"></tbody>
+        </table>
+        <button onclick="addRow()">+ Add Item</button>
+      </fieldset>
+
+      <!-- Tax -->
+      <fieldset>
+        <legend>Tax</legend>
+        <input type="number" id="tax" value="0" step="0.01">
+      </fieldset>
+
+      <!-- Totals -->
+      <fieldset id="totals">
+        <legend>Totals</legend>
+        <p>Subtotal: <span id="subtotal">0</span></p>
+        <p>Tax: <span id="taxDisplay">0</span></p>
+        <p><strong>Grand Total: <span id="grandTotal">0</span></strong></p>
+      </fieldset>
+
+      <!-- Buttons -->
+      <button onclick="saveInvoice()">💾 Save Invoice</button>
+      <button onclick="generateInvoice()">📄 Generate PDF</button>
+      <button onclick="viewHistory()">📜 View History</button>
+
+      <!-- History -->
+      <div id="historyPage" class="hidden">
+        <h2>Invoice History</h2>
+        <table>
+          <thead>
+            <tr><th>Invoice No</th><th>Date</th><th>Client</th><th>Total</th></tr>
+          </thead>
+          <tbody id="historyTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // LOGIN 
+    function login() {
+      let user = document.getElementById("username").value;
+      let pass = document.getElementById("password").value;
+      if(user === "admin" && pass === "1234") {
+        document.getElementById("loginPage").classList.add("hidden");
+        document.getElementById("appPage").classList.remove("hidden");
+        addRow();
+      } else {
+        alert("Invalid credentials! Try admin / 1234");
+      }
+    }
+
+    //  ADD/REMOVE ROW 
+    function addRow() {
+      let tbody = document.getElementById("itemsBody");
+      let row = document.createElement("tr");
+      row.innerHTML = `
+        <td><input placeholder="Description"></td>
+        <td><input type="number" value="1" min="1"></td>
+        <td><input type="number" value="0" step="0.01"></td>
+        <td>0</td>
+        <td><button onclick="removeRow(this)">❌</button></td>`;
+      tbody.appendChild(row);
+    }
+    function removeRow(btn) {
+      btn.parentElement.parentElement.remove();
+      updateTotals();
+    }
+
+    // CALCULATE TOTALS
+    function updateTotals() {
+      let rows = document.querySelectorAll("#itemsBody tr");
+      let subtotal = 0;
+      rows.forEach(r => {
+        let qty = parseFloat(r.cells[1].children[0].value) || 0;
+        let price = parseFloat(r.cells[2].children[0].value) || 0;
+        let total = qty * price;
+        r.cells[3].textContent = total.toFixed(2);
+        subtotal += total;
+      });
+      let tax = parseFloat(document.getElementById("tax").value) || 0;
+      document.getElementById("subtotal").textContent = subtotal.toFixed(2);
+      document.getElementById("taxDisplay").textContent = tax.toFixed(2);
+      document.getElementById("grandTotal").textContent = (subtotal + tax).toFixed(2);
+    }
+    document.addEventListener("input", updateTotals);
+
+    //  SAVE INVOICE (localStorage)
+    function saveInvoice() {
+      let invoice = collectInvoice();
+      let invoices = JSON.parse(localStorage.getItem("invoices") || "[]");
+      invoices.push(invoice);
+      localStorage.setItem("invoices", JSON.stringify(invoices));
+      alert("Invoice saved!");
+    }
+
+    function collectInvoice() {
+      let invoiceNumber = "INV-" + Math.floor(Math.random()*10000);
+      let date = new Date().toLocaleDateString();
+      let items = [];
+      document.querySelectorAll("#itemsBody tr").forEach(r => {
+        items.push({
+          desc: r.cells[0].children[0].value,
+          qty: r.cells[1].children[0].value,
+          price: r.cells[2].children[0].value,
+          total: r.cells[3].textContent
+        });
+      });
+      return {
+        invoiceNumber, date,
+        clientName: document.getElementById("clientName").value,
+        clientEmail: document.getElementById("clientEmail").value,
+        clientAddress: document.getElementById("clientAddress").value,
+        items,
+        subtotal: document.getElementById("subtotal").textContent,
+        tax: document.getElementById("taxDisplay").textContent,
+        grandTotal: document.getElementById("grandTotal").textContent
+      };
+    }
+
+    // --- VIEW HISTORY ---
+    function viewHistory() {
+      let invoices = JSON.parse(localStorage.getItem("invoices") || "[]");
+      let tbody = document.getElementById("historyTable");
+      tbody.innerHTML = "";
+      invoices.forEach(inv => {
+        let row = document.createElement("tr");
+        row.innerHTML = `<td>${inv.invoiceNumber}</td><td>${inv.date}</td><td>${inv.clientName}</td><td>${inv.grandTotal}</td>`;
+        tbody.appendChild(row);
+      });
+      document.getElementById("historyPage").classList.remove("hidden");
+    }
+
+    // PDF GENERATION 
+    function generateInvoice() {
+      const { jsPDF } = window.jspdf;
+      let doc = new jsPDF();
+      let inv = collectInvoice();
+
+      doc.setFontSize(18);
+      doc.text("Invoice", 90, 15);
+
+      doc.setFontSize(11);
+      doc.text(`Invoice No: ${inv.invoiceNumber}`, 14, 25);
+      doc.text(`Date: ${inv.date}`, 150, 25);
+
+      doc.text("Bill To:", 14, 40);
+      doc.text(inv.clientName, 14, 47);
+      doc.text(inv.clientEmail, 14, 54);
+      doc.text(inv.clientAddress, 14, 61);
+
+      let startY = 75;
+      doc.text("Description", 14, startY);
+      doc.text("Qty", 100, startY);
+      doc.text("Price", 125, startY);
+      doc.text("Total", 160, startY);
+
+      let y = startY + 7;
+      inv.items.forEach(it => {
+        doc.text(it.desc, 14, y);
+        doc.text(it.qty, 100, y);
+        doc.text(it.price, 125, y);
+        doc.text(it.total, 160, y);
+        y += 7;
+      });
+
+      y += 10;
+      doc.text(`Subtotal: ${inv.subtotal}`, 125, y); y += 7;
+      doc.text(`Tax: ${inv.tax}`, 125, y); y += 7;
+      doc.text(`Grand Total: ${inv.grandTotal}`, 125, y);
+
+      doc.save(inv.invoiceNumber + ".pdf");
+    }
+  </script>
+</body>
+</html>
